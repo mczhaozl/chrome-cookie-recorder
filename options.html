@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Cookie Recorder Settings</title>
+  <link rel="stylesheet" href="options.css">
+</head>
+<body>
+  <div class="container">
+    <h1>Cookie Recorder Settings</h1>
+    
+    <form id="config-form">
+      <div class="form-group">
+        <label for="target-url">Target URL (supports regex)</label>
+        <input type="text" id="target-url" placeholder="https://test-lls.baijia.com/*" required>
+        <small>Example: https://test-lls.baijia.com/*</small>
+      </div>
+      
+      <div class="form-group">
+        <label for="target-api">Target API (supports regex)</label>
+        <input type="text" id="target-api" placeholder="https://test-lls.baijia.com/bgwApi/*" required>
+        <small>Example: https://test-lls.baijia.com/bgwApi/*</small>
+      </div>
+      
+      <div class="form-group">
+        <label for="target-cookie">Target Cookie Prefix</label>
+        <input type="text" id="target-cookie" placeholder="GID" required>
+        <small>Trigger condition: records ALL cookies when any cookie starts with this prefix</small>
+      </div>
+      
+      <div class="form-group">
+        <label for="output-path">Output File Name</label>
+        <input type="text" id="output-path" placeholder="recorded-cookies.txt">
+        <small>File name (saved in cookie_plugin folder when local server is running)</small>
+      </div>
+      
+      <div class="button-group">
+        <button type="submit">Save Configuration</button>
+        <button type="button" id="reset-btn">Reset to Default</button>
+      </div>
+    </form>
+    
+    <div id="status" class="status"></div>
+  </div>
+  
+  <script src="options.js"></script>
+</body>
+</html>

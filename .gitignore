@@ -1,0 +1,4 @@
+recorded-cookies.txt
+node_modules/
+*.log
+.DS_Store
