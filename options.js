@@ -1,12 +1,22 @@
+// Default configuration
+const DEFAULT_CONFIG = {
+  targetUrl: 'https://www.google.com/*',
+  targetApi: 'https://www.google.com/api/*',
+  targetCookie: 'SID',
+  outputPath: 'recorded-cookies.txt',
+  serverUrl: 'http://localhost:3456/save-cookies'
+};
+
 // Load saved configuration
 async function loadConfig() {
   const result = await chrome.storage.local.get('config');
   const config = result.config || {};
   
-  document.getElementById('target-url').value = config.targetUrl || '';
-  document.getElementById('target-api').value = config.targetApi || '';
-  document.getElementById('target-cookie').value = config.targetCookie || '';
-  document.getElementById('output-path').value = config.outputPath || '';
+  document.getElementById('target-url').value = config.targetUrl || DEFAULT_CONFIG.targetUrl;
+  document.getElementById('target-api').value = config.targetApi || DEFAULT_CONFIG.targetApi;
+  document.getElementById('target-cookie').value = config.targetCookie || DEFAULT_CONFIG.targetCookie;
+  document.getElementById('output-path').value = config.outputPath || DEFAULT_CONFIG.outputPath;
+  document.getElementById('server-url').value = config.serverUrl || DEFAULT_CONFIG.serverUrl;
 }
 
 // Save configuration
@@ -17,7 +27,8 @@ async function saveConfig(e) {
     targetUrl: document.getElementById('target-url').value,
     targetApi: document.getElementById('target-api').value,
     targetCookie: document.getElementById('target-cookie').value,
-    outputPath: document.getElementById('output-path').value
+    outputPath: document.getElementById('output-path').value,
+    serverUrl: document.getElementById('server-url').value || 'http://localhost:3456/save-cookies'
   };
   
   try {
@@ -30,10 +41,11 @@ async function saveConfig(e) {
 
 // Reset to default
 function resetConfig() {
-  document.getElementById('target-url').value = 'https://www.google.com/*';
-  document.getElementById('target-api').value = 'https://www.google.com/api/*';
-  document.getElementById('target-cookie').value = 'SID';
-  document.getElementById('output-path').value = 'recorded-cookies.txt';
+  document.getElementById('target-url').value = DEFAULT_CONFIG.targetUrl;
+  document.getElementById('target-api').value = DEFAULT_CONFIG.targetApi;
+  document.getElementById('target-cookie').value = DEFAULT_CONFIG.targetCookie;
+  document.getElementById('output-path').value = DEFAULT_CONFIG.outputPath;
+  document.getElementById('server-url').value = DEFAULT_CONFIG.serverUrl;
 }
 
 // Show status message

@@ -9,9 +9,9 @@
  * 
  * Received data format:
  * {
- *   timestamp: "2026-01-20T02:43:33.909Z",
+ *   timestamp: 1737360213909,
  *   url: "https://example.com/api/endpoint",
- *   cookies: { GID: "xxx", SESSION: "yyy", ... },
+ *   cookies: "GID=xxx; SESSION=yyy; ...",
  *   config: {
  *     targetUrl: "https://example.com/*",
  *     targetApi: "https://example.com/api/*",
@@ -32,16 +32,9 @@ const fs = require('fs');
 const path = require('path');
 
 const PORT = process.argv[2] || 3456;
-const OUTPUT_FILE = path.join(__dirname, 'recorded-cookies.txt');
 
-// Cache to avoid duplicates
-let lastCookieString = '';
-
-// Ensure output directory exists
-const outputDir = path.dirname(OUTPUT_FILE);
-if (!fs.existsSync(outputDir)) {
-  fs.mkdirSync(outputDir, { recursive: true });
-}
+// Cache to avoid duplicates (keyed by file path)
+const cookieCache = new Map();
 
 const server = http.createServer((req, res) => {
   // Enable CORS for Chrome extension
@@ -68,31 +61,55 @@ const server = http.createServer((req, res) => {
         const { timestamp, url, cookies, config } = data;
 
         console.log(`[${new Date().toISOString()}] Received data:`, {
+          timestamp,
           url,
-          cookieCount: Object.keys(cookies).length,
+          cookiesLength: cookies.length,
           config
         });
 
-        // Format as cookie string (key=value; key=value; ...)
-        const cookieString = Object.entries(cookies)
-          .map(([k, v]) => `${k}=${v}`)
-          .join('; ');
+        // cookies is already a string
+        const cookieString = cookies;
 
-        // Check if same as last saved
+        // Determine output file path
+        let outputPath = config.outputPath || 'recorded-cookies.txt';
+        
+        // If relative path, resolve relative to server directory
+        if (!path.isAbsolute(outputPath)) {
+          outputPath = path.join(__dirname, outputPath);
+        }
+
+        console.log(`[${new Date().toISOString()}] Output path:`, outputPath);
+
+        // Check if parent directory exists
+        const outputDir = path.dirname(outputPath);
+        if (!fs.existsSync(outputDir)) {
+          const error = `Output directory does not exist: ${outputDir}`;
+          console.error(`[${new Date().toISOString()}] ${error}`);
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ 
+            success: false, 
+            error,
+            hint: 'Please create the directory first or use an existing path'
+          }));
+          return;
+        }
+
+        // Check if same as last saved for this file
+        const lastCookieString = cookieCache.get(outputPath);
         if (cookieString === lastCookieString) {
           console.log(`[${new Date().toISOString()}] Cookies unchanged, skipping`);
           res.writeHead(200, { 'Content-Type': 'application/json' });
-          res.end(JSON.stringify({ success: true, skipped: true }));
+          res.end(JSON.stringify({ success: true, skipped: true, file: outputPath }));
           return;
         }
 
         // Update cache
-        lastCookieString = cookieString;
+        cookieCache.set(outputPath, cookieString);
 
         // Overwrite file (not append)
-        fs.writeFileSync(OUTPUT_FILE, cookieString + '\n');
+        fs.writeFileSync(outputPath, cookieString + '\n');
 
-        console.log(`[${new Date().toISOString()}] Cookies saved (${Object.keys(cookies).length} cookies)`);
+        console.log(`[${new Date().toISOString()}] Cookies saved (length: ${cookieString.length})`);
 
         // You can add custom logic here based on config
         // Example: send to different endpoints, save to database, etc.
@@ -103,8 +120,8 @@ const server = http.createServer((req, res) => {
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ 
           success: true, 
-          file: OUTPUT_FILE,
-          cookieCount: Object.keys(cookies).length
+          file: outputPath,
+          cookiesLength: cookieString.length
         }));
       } catch (error) {
         console.error('Error saving cookies:', error);
@@ -114,7 +131,11 @@ const server = http.createServer((req, res) => {
     });
   } else if (req.method === 'GET' && req.url === '/health') {
     res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ status: 'ok', file: OUTPUT_FILE }));
+    res.end(JSON.stringify({ 
+      status: 'ok',
+      cacheSize: cookieCache.size,
+      cachedFiles: Array.from(cookieCache.keys())
+    }));
   } else {
     res.writeHead(404);
     res.end('Not Found');
@@ -123,7 +144,8 @@ const server = http.createServer((req, res) => {
 
 server.listen(PORT, 'localhost', () => {
   console.log(`Cookie Recorder Local Server running on http://localhost:${PORT}`);
-  console.log(`Saving cookies to: ${OUTPUT_FILE}`);
+  console.log(`Server directory: ${__dirname}`);
+  console.log('Output path will be determined by config.outputPath');
   console.log('Press Ctrl+C to stop');
 });
 

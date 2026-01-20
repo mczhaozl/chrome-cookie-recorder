@@ -10,8 +10,7 @@ async function loadCache() {
   
   cacheList.innerHTML = response.cache.map(item => `
     <div class="cache-item">
-      <div class="cache-url">${item.url}</div>
-      <div class="cache-cookies">${JSON.stringify(item.cookies, null, 2)}</div>
+      <div class="cache-cookies">${item.cookies}</div>
     </div>
   `).join('');
 }

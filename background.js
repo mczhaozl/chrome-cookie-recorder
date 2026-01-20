@@ -1,17 +1,22 @@
 // Cookie recorder background service
-const cookieCache = new Map();
+// Cache to store the last saved cookie string
+let lastCookieString = '';
+
+// Default configuration
+const DEFAULT_CONFIG = {
+  targetUrl: '',
+  targetApi: '',
+  targetCookie: '',
+  outputPath: 'recorded-cookies.txt',
+  serverUrl: 'http://localhost:3456/save-cookies'
+};
 
 console.log('[Cookie Recorder] Background service started');
 
 // Load configuration from storage
 async function loadConfig() {
   const result = await chrome.storage.local.get('config');
-  const config = result.config || {
-    targetUrl: '',
-    targetApi: '',
-    targetCookie: '',
-    outputPath: ''
-  };
+  const config = result.config || DEFAULT_CONFIG;
   console.log('[Cookie Recorder] Loaded config:', config);
   return config;
 }
@@ -73,13 +78,18 @@ async function extractCookies(url, prefix) {
 // Save cookies to file (via local server)
 async function saveCookies(cookies, path, url) {
   try {
-    const timestamp = new Date().toISOString();
+    const timestamp = Date.now(); // Unix timestamp in milliseconds
     const config = await loadConfig();
+    
+    // Convert cookies object to string format
+    const cookieString = Object.entries(cookies)
+      .map(([k, v]) => `${k}=${v}`)
+      .join('; ');
     
     const data = {
       timestamp,
       url,
-      cookies,
+      cookies: cookieString, // Send as complete string
       config: {
         targetUrl: config.targetUrl,
         targetApi: config.targetApi,
@@ -92,7 +102,10 @@ async function saveCookies(cookies, path, url) {
     
     // Try to send to local server
     try {
-      const response = await fetch('http://localhost:3456/save-cookies', {
+      const serverUrl = config.serverUrl || DEFAULT_CONFIG.serverUrl;
+      console.log('[Cookie Recorder] Using server URL:', serverUrl);
+      
+      const response = await fetch(serverUrl, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json'
@@ -117,7 +130,7 @@ async function saveCookies(cookies, path, url) {
       let content, mimeType;
       
       if (isTxt) {
-        content = `Timestamp: ${timestamp}\nURL: ${url}\n\nCookies:\n${Object.entries(cookies).map(([k, v]) => `${k}=${v}`).join('\n')}`;
+        content = `Timestamp: ${timestamp}\nURL: ${url}\n\nCookies:\n${cookieString}`;
         mimeType = 'text/plain';
       } else {
         content = JSON.stringify(data, null, 2);
@@ -145,11 +158,9 @@ async function saveCookies(cookies, path, url) {
 }
 
 // Check if cookies have changed
-function cookiesChanged(url, newCookies) {
-  const cached = cookieCache.get(url);
-  if (!cached) return true;
-  
-  return JSON.stringify(cached) !== JSON.stringify(newCookies);
+function cookiesChanged(newCookieString) {
+  if (!lastCookieString) return true;
+  return lastCookieString !== newCookieString;
 }
 
 // Listen to web requests
@@ -198,12 +209,18 @@ chrome.webRequest.onCompleted.addListener(
           return;
         }
         
+        // Convert to cookie string
+        const cookieString = Object.entries(cookies)
+          .map(([k, v]) => `${k}=${v}`)
+          .join('; ');
+        
         // Check if cookies changed
-        const changed = cookiesChanged(details.url, cookies);
+        const changed = cookiesChanged(cookieString);
         console.log('[Cookie Recorder] Cookies changed:', changed);
         
         if (changed) {
-          cookieCache.set(details.url, cookies);
+          // Update cache
+          lastCookieString = cookieString;
           
           // Save to file
           await saveCookies(cookies, config.outputPath, details.url);
@@ -223,13 +240,11 @@ chrome.webRequest.onCompleted.addListener(
 // Handle messages from popup
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   if (request.action === 'getCache') {
-    const cacheData = Array.from(cookieCache.entries()).map(([url, cookies]) => ({
-      url,
-      cookies
-    }));
-    sendResponse({ cache: cacheData });
+    sendResponse({ 
+      cache: lastCookieString ? [{ cookies: lastCookieString }] : []
+    });
   } else if (request.action === 'clearCache') {
-    cookieCache.clear();
+    lastCookieString = '';
     sendResponse({ success: true });
   }
   return true;
