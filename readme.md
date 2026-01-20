@@ -208,7 +208,39 @@ MIT License
 
 欢迎提交 Issue 和 Pull Request！
 
+## 常见问题 FAQ
+
+### Q: 如何测试扩展是否正常工作？
+运行测试脚本：
+```bash
+./test-extension.sh
+```
+
+### Q: Cookie 没有被记录怎么办？
+1. 检查本地服务是否运行：`curl http://localhost:3456/health`
+2. 检查配置是否正确（URL、API、Cookie 前缀）
+3. 查看 Service Worker 日志确认匹配情况
+
+### Q: 如何修改保存路径？
+在设置页面修改 "Output File Name"，支持：
+- 相对路径：`cookies/my-cookies.txt`
+- 绝对路径：`/Users/xxx/data/cookies.txt`
+
+### Q: 如何使用自定义服务器？
+在设置页面修改 "Server URL"，例如：
+- 不同端口：`http://localhost:8080/save-cookies`
+- 远程服务器：`https://your-server.com/api/cookies`
+
 ## 更新日志
+
+### v1.1.0 (2026-01-20)
+- ✨ 添加自定义服务器 URL 配置
+- ✨ Cookie 格式优化为字符串
+- ✨ 支持动态输出路径（相对/绝对）
+- ✨ 添加测试脚本
+- 🐛 修复 background.js 语法错误
+- 🐛 修复 popup 显示问题
+- ⚡ 优化缓存机制
 
 ### v1.0.0 (2026-01-20)
 - ✨ 初始版本发布
